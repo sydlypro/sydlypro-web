@@ -3,7 +3,7 @@
 // cache-first only for big files that rarely change (the drug database, wasm, canvaskit, icons, fonts).
 // If the network is down, the cached copy is used, so the app still opens offline.
 // Bump CACHE at each release so old files are removed.
-const CACHE = 'sydlypro-v1.2.9';
+const CACHE = 'sydlypro-v1.2.9-nodose';
 const BIG = /(\.db$|\.wasm$|canvaskit|\/icons\/|\.otf$|\.ttf$|\.woff2?$)/;
 
 self.addEventListener('install', () => { self.skipWaiting(); });
