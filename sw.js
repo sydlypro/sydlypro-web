@@ -1,13 +1,12 @@
-// Sydly Pro web - offline cache (Flutter 3.50 no longer ships one).
-// Cache-first for same-origin GETs: app shell, canvaskit, and the drug DB asset
-// are cached as they are fetched; after the first load the app works offline
-// (the DB itself lives in IndexedDB after first open).
-// Bump the cache name at each release so updates replace old files.
-const CACHE = 'sydlypro-v1.2.8';
+// Sydly Pro web - offline cache (v1.2.9).
+// Network-first for the app shell (index, scripts, manifest) so a new release is picked up on the next open;
+// cache-first only for big files that rarely change (the drug database, wasm, canvaskit, icons, fonts).
+// If the network is down, the cached copy is used, so the app still opens offline.
+// Bump CACHE at each release so old files are removed.
+const CACHE = 'sydlypro-v1.2.9';
+const BIG = /(\.db$|\.wasm$|canvaskit|\/icons\/|\.otf$|\.ttf$|\.woff2?$)/;
 
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
-});
+self.addEventListener('install', () => { self.skipWaiting(); });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -23,19 +22,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   event.respondWith((async () => {
-    try {
-      const hit = await caches.match(req);
+    const cache = await caches.open(CACHE);
+    if (BIG.test(url.pathname)) {
+      const hit = await cache.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res && res.ok) {
-        const cache = await caches.open(CACHE);
-        cache.put(req, res.clone());
-      }
+      if (res && res.ok) cache.put(req, res.clone());
+      return res;
+    }
+    try {
+      const res = await fetch(req);
+      if (res && res.ok) cache.put(req, res.clone());
       return res;
     } catch (e) {
+      const hit = await cache.match(req);
+      if (hit) return hit;
       if (req.mode === 'navigate') {
-        const cached = await caches.match('index.html');
-        if (cached) return cached;
+        const idx = await cache.match('index.html') || await cache.match('./');
+        if (idx) return idx;
       }
       throw e;
     }
